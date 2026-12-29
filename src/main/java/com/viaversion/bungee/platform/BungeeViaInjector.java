@@ -35,12 +35,14 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.channel.ChannelInitializer;
 import io.netty.channel.ChannelOutboundHandlerAdapter;
+import io.netty.channel.ChannelPipeline;
 import io.netty.channel.ChannelPromise;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.SortedSet;
 import net.md_5.bungee.api.ProxyServer;
 import net.md_5.bungee.protocol.PacketWrapper;
+import net.md_5.bungee.protocol.Protocol;
 import net.md_5.bungee.protocol.ProtocolConstants;
 import net.md_5.bungee.protocol.channel.BungeeChannelInitializer;
 import net.md_5.bungee.protocol.packet.SetCompression;
@@ -53,7 +55,18 @@ public final class BungeeViaInjector implements ViaInjector {
     public static final String VIA_DECODE_REORDER = "via-decode-reorder";
     public static final String VIA_ENCODE_REORDER = "via-encode-reorder";
 
+    private static final Class<? extends ChannelHandler> PACKET_DECOMPRESSOR = findPacketDecompressor();
+
     private final List<Channel> injectedChannels = new ArrayList<>();
+
+    private static Class<? extends ChannelHandler> findPacketDecompressor() {
+        try {
+            return Class.forName("net.md_5.bungee.compress.PacketDecompressor", false, ProxyServer.class.getClassLoader())
+                .asSubclass(ChannelHandler.class);
+        } catch (final ClassNotFoundException e) {
+            throw new IllegalStateException("Could not find the proxy's packet decompressor", e);
+        }
+    }
 
     @Override
     public void inject() {
@@ -106,11 +119,23 @@ public final class BungeeViaInjector implements ViaInjector {
             @Override
             public void channelRead(final ChannelHandlerContext ctx, final Object msg) throws Exception {
                 super.channelRead(ctx, msg);
-                if (msg instanceof PacketWrapper packetWrapper && packetWrapper.packet instanceof SetCompression) {
+                if (msg instanceof PacketWrapper packetWrapper && packetWrapper.protocol == Protocol.LOGIN
+                    && shouldReorderDecoder(ctx.pipeline())) {
                     injectDecoder(channel, decode);
                 }
             }
         });
+    }
+
+    private boolean shouldReorderDecoder(final ChannelPipeline pipeline) {
+        final ChannelHandlerContext decompressor = pipeline.context(PACKET_DECOMPRESSOR);
+        if (decompressor == null) {
+            return false;
+        }
+
+        final List<String> handlers = pipeline.names();
+        final int decoderIndex = handlers.indexOf(Via.getManager().getInjector().getDecoderName());
+        return decoderIndex >= 0 && handlers.indexOf(decompressor.name()) > decoderIndex;
     }
 
     private void injectDecoder(final Channel channel, final ViaDecodeHandler handler) {
