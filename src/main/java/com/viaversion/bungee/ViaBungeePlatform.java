@@ -37,6 +37,7 @@ import com.viaversion.viaversion.api.connection.UserConnection;
 import com.viaversion.viaversion.api.platform.PlatformTask;
 import com.viaversion.viaversion.api.platform.UnsupportedSoftware;
 import com.viaversion.viaversion.api.platform.ViaServerProxyPlatform;
+import com.viaversion.viaversion.connection.ConnectionDetails;
 import com.viaversion.viaversion.dump.PluginInfo;
 import com.viaversion.viaversion.libs.gson.JsonObject;
 import com.viaversion.viaversion.unsupported.UnsupportedServerSoftware;
@@ -183,8 +184,15 @@ public final class ViaBungeePlatform implements ViaServerProxyPlatform<ProxiedPl
     @Override
     public void sendCustomPayload(final UserConnection connection, final String channel, final byte[] message) {
         final ProxiedPlayer player = getProxy().getPlayer(connection.getProtocolInfo().getUuid());
-        if (player != null) {
-            final Server server = connection.get(BungeeStorage.class).server();
+        final BungeeStorage storage = connection.get(BungeeStorage.class);
+        if (player == null || storage == null) {
+            return;
+        }
+
+        final Server server = storage.server();
+        if (ConnectionDetails.PROXY_CHANNEL.equals(channel)) {
+            PlayerDetailsSender.sendWhenReady(server, player, channel, message);
+        } else {
             server.sendData(channel, message);
         }
     }
