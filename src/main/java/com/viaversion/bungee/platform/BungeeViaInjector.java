@@ -52,6 +52,7 @@ public final class BungeeViaInjector implements ViaInjector {
 
     public static final String VIA_DECODE_REORDER = "via-decode-reorder";
     public static final String VIA_ENCODE_REORDER = "via-encode-reorder";
+    private static final String VIA_DEFER_CONFIGURATION = "via-defer-configuration";
 
     private final List<Channel> injectedChannels = new ArrayList<>();
 
@@ -89,6 +90,10 @@ public final class BungeeViaInjector implements ViaInjector {
 
         injectDecoder(channel, decode);
         channel.pipeline().addBefore(PACKET_ENCODER, Via.getManager().getInjector().getEncoderName(), encode);
+        if (clientside) {
+            channel.pipeline().addBefore(PACKET_ENCODER, VIA_DEFER_CONFIGURATION,
+                new BackendConfigurationHandler(connection));
+        }
 
         channel.pipeline().addAfter(PACKET_ENCODER, VIA_ENCODE_REORDER, new ChannelOutboundHandlerAdapter() {
 

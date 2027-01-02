@@ -54,9 +54,7 @@ public final class ConnectionDetailsListener implements Listener {
         if (connection != null) {
             // Update tracked UUID to the actual one set on the server
             connection.getProtocolInfo().setUuid(e.getPlayer().getUniqueId());
-            if (!connection.has(BungeeStorage.class)) {
-                connection.put(new BungeeStorage(e.getServer()));
-            }
+            connection.put(new BungeeStorage(e.getServer()));
 
             ConnectionDetails.sendConnectionDetails(connection, ConnectionDetails.PROXY_CHANNEL);
         }
